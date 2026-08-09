@@ -1,25 +1,26 @@
-import datetime
+import sqlite3
+import os
 import json
+import datetime
 from typing import Optional
-
-import psycopg2
-from psycopg2.pool import SimpleConnectionPool
 
 from models.analytics import AnalyticsEvent
 
-_pool: Optional[SimpleConnectionPool] = None
+_db_path: Optional[str] = None
 
 
-def init_db(database_url: str):
-    global _pool
-    _pool = SimpleConnectionPool(1, 10, dsn=database_url)
-    conn = _pool.getconn()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            """
+def init_db(path: str = "data/analytics.db"):
+    global _db_path
+    _db_path = path
+    dirn = os.path.dirname(path)
+    if dirn:
+        os.makedirs(dirn, exist_ok=True)
+    conn = sqlite3.connect(path)
+    cur = conn.cursor()
+    cur.execute(
+        """
     CREATE TABLE IF NOT EXISTS events (
-        id SERIAL PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         ts TEXT,
         ip TEXT,
         path TEXT,
@@ -31,10 +32,9 @@ def init_db(database_url: str):
         details TEXT
     )
     """
-        )
-        conn.commit()
-    finally:
-        _pool.putconn(conn)
+    )
+    conn.commit()
+    conn.close()
 
 
 def log_event(event: AnalyticsEvent):
@@ -44,18 +44,18 @@ def log_event(event: AnalyticsEvent):
     don't want to block should call it via an executor (eg.
     `loop.run_in_executor`).
     """
-    global _pool
-    if not _pool:
-        raise RuntimeError("analytics.init_db() must be called before log_event()")
+    global _db_path
+    if not _db_path:
+        init_db()
 
     ts = datetime.datetime.utcnow().isoformat() + "Z"
-    conn = _pool.getconn()
+    conn = sqlite3.connect(_db_path)
+    cur = conn.cursor()
     try:
-        cur = conn.cursor()
         cur.execute(
-            "INSERT INTO events (ts, ip, path, method, user_email, user_name, user_agent, event_type, details) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            "INSERT INTO events (ts, ip, path, method, user_email, user_name, user_agent, event_type, details) VALUES (?,?,?,?,?,?,?,?,?)",
             (ts, event.ip, event.path, event.method, event.user_email, event.user_name, event.user_agent, event.event_type, json.dumps(event.details or {})),
         )
         conn.commit()
     finally:
-        _pool.putconn(conn)
+        conn.close()

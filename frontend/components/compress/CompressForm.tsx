@@ -36,7 +36,7 @@ export default function CompressForm() {
         <nav className={toolCardStyles["breadcrumbs"]}>
           <Link href="/">HOME</Link>
           <span className={toolCardStyles["sep"]}>&gt;</span>
-          <Link href="/#tools">IMAGE TOOLS</Link>
+          <a href="#">IMAGE TOOLS</a>
           <span className={toolCardStyles["sep"]}>&gt;</span>
           <span className={toolCardStyles["current"]}>IMAGE COMPRESSOR</span>
         </nav>
@@ -111,7 +111,7 @@ export default function CompressForm() {
 
         {status !== "success" && upload.previewUrl && (
           <div className={formStyles["preview-section"]}>
-            <h2>Preview</h2>
+            <h3>Preview</h3>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={upload.previewUrl} alt="Preview of the selected image" />
           </div>

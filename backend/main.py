@@ -21,7 +21,7 @@ app.add_middleware(
 
 app.middleware("http")(analytics_middleware)
 
-analytics.init_db(settings.DATABASE_URL)
+analytics.init_db(settings.ANALYTICS_DB)
 
 app.include_router(auth.router)
 app.include_router(config.router)

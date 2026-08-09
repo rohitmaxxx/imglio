@@ -42,7 +42,7 @@ export default function CropForm() {
         <nav className={toolCardStyles["breadcrumbs"]}>
           <Link href="/">HOME</Link>
           <span className={toolCardStyles["sep"]}>&gt;</span>
-          <Link href="/#tools">IMAGE TOOLS</Link>
+          <a href="#">IMAGE TOOLS</a>
           <span className={toolCardStyles["sep"]}>&gt;</span>
           <span className={toolCardStyles["current"]}>CROP IMAGE</span>
         </nav>
