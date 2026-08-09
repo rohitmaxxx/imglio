@@ -16,10 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# ANALYTICS_DB defaults to <app>/data/analytics.db (core/config.py) — create it
-# up front and hand ownership to the non-root user before dropping privileges.
 RUN useradd --create-home --uid 1000 appuser \
-    && mkdir -p /app/data \
     && chown -R appuser:appuser /app
 
 USER appuser

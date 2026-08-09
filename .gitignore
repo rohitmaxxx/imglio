@@ -21,8 +21,6 @@ pip-wheel-metadata/
 *.log
 *.pot
 *.mo
-*.db
-*.sqlite3
 instance/
 .webassets-cache
 
