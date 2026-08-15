@@ -11,7 +11,7 @@ A web app for quick, no-signup-required image manipulation: resize, compress, cr
 - **Convert** — export any processed image as JPG, PNG, WEBP, or keep the original format.
 - **Target file size** — resize/compress endpoints accept a target size + unit (KB/MB) and iteratively adjust quality/dimensions to land under that budget.
 - **Passwordless login** — email + OTP (one-time code), no passwords stored. OTPs are kept in memory with a 5-minute expiry.
-- **Analytics** — every request is logged (IP, path, method, user, user-agent, event type, JSON details) to a local SQLite database for basic usage tracking.
+- **Analytics** — every request is logged (IP, path, method, user, user-agent, event type, JSON details) to a PostgreSQL database for basic usage tracking.
 
 ## Architecture
 
@@ -26,13 +26,11 @@ image_resize/
 │   ├── __init__.py       # image open/encode/save helpers, target-size logic, response builder
 │   ├── resize.py          # resize strategy registry (size / percent / social)
 │   ├── auth.py            # OTP generation, email delivery (SMTP or dev-mode console print), verification
-│   └── analytics.py       # SQLite event logging (init_db, log_event)
+│   └── analytics.py       # PostgreSQL event logging (init_db, log_event)
 ├── templates/              # Jinja2 templates (index, compress, crop, rotate, convert, login, signup, pricing, more, base)
-├── static/
-│   ├── css/style.css
-│   └── js/                # resize.js, compress.js, crop.js, rotate.js, utils.js
-└── data/
-    └── analytics.db        # SQLite analytics store (created at runtime, not committed)
+└── static/
+    ├── css/style.css
+    └── js/                # resize.js, compress.js, crop.js, rotate.js, utils.js
 ```
 
 ### Request flow (example: resize)
@@ -43,7 +41,7 @@ image_resize/
 4. `services.resize.apply_resize` dispatches to the strategy matching `mode` (`size` / `percent` / `social`).
 5. If a target byte size was given, `services.encode_to_target_size` / `optimize_encode_to_target` binary-search JPEG/WEBP quality (and progressively downscale) until the output fits.
 6. `send_processed_fastapi` streams the result back as a file download.
-7. In the background, the request is logged to SQLite via `analytics.log_event`.
+7. In the background, the request is logged to PostgreSQL via `analytics.log_event`.
 
 ## Running Locally
 
@@ -134,7 +132,7 @@ All tunables live in [backend/config/settings.py](backend/config/settings.py):
 | `JWT_SECRET` | `dev-jwt-secret-change-in-production` | Signing key for auth JWTs — **must be overridden in production** |
 | `JWT_EXPIRE_MINUTES` | `10080` (7 days) | How long an auth token stays valid |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin for the frontend |
-| `ANALYTICS_DB` | `data/analytics.db` | Path to the SQLite analytics database |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/pixanzo` | PostgreSQL connection string for the analytics database |
 | `SMTP_HOST` | `smtp.gmail.com` | SMTP server used to send OTP emails |
 | `SMTP_PORT` | `587` | SMTP port |
 | `SMTP_USER` | *(none)* | SMTP username. If unset, OTPs are printed to the console instead of emailed ("dev mode") |
@@ -187,7 +185,7 @@ All processing endpoints reject disallowed file types with a flash message and r
 - **`JWT_SECRET` has an insecure default** — set a real one via environment variable before deploying.
 - **Signup is not implemented** — the endpoint just flashes "coming soon" and redirects to login.
 - **No upload size limit is enforced** — FastAPI/Starlette don't cap request body size by default; add a check (e.g. `Content-Length` guard or a reverse-proxy limit) before exposing this publicly.
-- Analytics DB (`data/analytics.db`) is unauthenticated and local-only; there's no route to view/query the collected data.
+- Analytics DB (PostgreSQL, `events` table) is unauthenticated and local-only; there's no route to view/query the collected data.
 
 ## Docker
 
@@ -217,7 +215,7 @@ docker compose up -d --build
 
 ```bash
 docker compose down          # stop and remove containers
-docker compose down -v       # also delete the persisted analytics DB volume
+docker compose down -v       # also delete the persisted Postgres data volume
 ```
 
 ### Environment variables
@@ -232,7 +230,10 @@ All variables live in `.env` (copied from `.env.example`) and are read by `docke
 | `JWT_SECRET` | *(dev default)* | JWT signing secret — **must** be overridden in production |
 | `JWT_EXPIRE_MINUTES` | `10080` | Auth token lifetime (7 days) |
 | `FRONTEND_ORIGIN` | `http://localhost,http://localhost:3000` | Comma-separated list of origins the backend's CORS policy allows — must include whichever origin you access the app from |
-| `ANALYTICS_DB` | `data/analytics.db` | Path (inside the backend container) to the SQLite analytics store |
+| `POSTGRES_USER` | `postgres` | PostgreSQL username (used by both the `db` container and the backend's `DATABASE_URL`) |
+| `POSTGRES_PASSWORD` | `postgres` | PostgreSQL password — **must** be overridden in production |
+| `POSTGRES_DB` | `pixanzo` | PostgreSQL database name |
+| `POSTGRES_PORT` | `5432` | Host port Postgres is published on |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | — | OTP email delivery; leave `SMTP_USER`/`SMTP_PASS` blank to print OTPs to the backend container logs instead |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL the **browser** calls directly — baked into the frontend build, so changing it requires `docker compose up --build` again |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost` | Used for metadata/Open Graph/sitemap absolute URLs |
@@ -243,7 +244,7 @@ Two more URLs are wired up automatically inside `docker-compose.yml` and don't n
 
 - **Nginx** (`nginx/nginx.conf`) is the single public entrypoint. It proxies `/api/auth/verify-otp` and `/api/auth/logout` to the **frontend** container (these are Next.js route handlers that set/clear the httpOnly auth cookie), everything else under `/api/` to the **backend** (FastAPI), and everything else to the frontend for pages/assets. It also handles gzip, security headers, `_next/static` caching, and a 25MB upload limit for the image-processing endpoints.
 - The frontend is **Next.js**, not a static SPA — it runs its own Node server (`next start`, via the standalone build output) rather than being served as static files by Nginx, because it has server-rendered pages and its own API routes.
-- The backend's SQLite analytics DB persists in a named Docker volume (`backend_data`) so it survives `docker compose down` (but not `docker compose down -v`).
+- The **PostgreSQL** analytics database runs in its own `db` container and persists in a named Docker volume (`postgres_data`) so it survives `docker compose down` (but not `docker compose down -v`). The backend waits for `db` to report healthy (via `pg_isready`) before starting.
 
 ### Troubleshooting
 

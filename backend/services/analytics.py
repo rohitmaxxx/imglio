@@ -1,40 +1,40 @@
-import sqlite3
-import os
 import json
 import datetime
 from typing import Optional
 
+import psycopg2
+import psycopg2.extras
+
 from models.analytics import AnalyticsEvent
 
-_db_path: Optional[str] = None
+_database_url: Optional[str] = None
 
 
-def init_db(path: str = "data/analytics.db"):
-    global _db_path
-    _db_path = path
-    dirn = os.path.dirname(path)
-    if dirn:
-        os.makedirs(dirn, exist_ok=True)
-    conn = sqlite3.connect(path)
-    cur = conn.cursor()
-    cur.execute(
+def init_db(database_url: str):
+    global _database_url
+    _database_url = database_url
+    conn = psycopg2.connect(_database_url)
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+        CREATE TABLE IF NOT EXISTS events (
+            id SERIAL PRIMARY KEY,
+            ts TEXT,
+            ip TEXT,
+            path TEXT,
+            method TEXT,
+            user_email TEXT,
+            user_name TEXT,
+            user_agent TEXT,
+            event_type TEXT,
+            details TEXT
+        )
         """
-    CREATE TABLE IF NOT EXISTS events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ts TEXT,
-        ip TEXT,
-        path TEXT,
-        method TEXT,
-        user_email TEXT,
-        user_name TEXT,
-        user_agent TEXT,
-        event_type TEXT,
-        details TEXT
-    )
-    """
-    )
-    conn.commit()
-    conn.close()
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def log_event(event: AnalyticsEvent):
@@ -44,16 +44,16 @@ def log_event(event: AnalyticsEvent):
     don't want to block should call it via an executor (eg.
     `loop.run_in_executor`).
     """
-    global _db_path
-    if not _db_path:
-        init_db()
+    global _database_url
+    if not _database_url:
+        raise RuntimeError("analytics.init_db() must be called before log_event()")
 
     ts = datetime.datetime.utcnow().isoformat() + "Z"
-    conn = sqlite3.connect(_db_path)
-    cur = conn.cursor()
+    conn = psycopg2.connect(_database_url)
     try:
+        cur = conn.cursor()
         cur.execute(
-            "INSERT INTO events (ts, ip, path, method, user_email, user_name, user_agent, event_type, details) VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO events (ts, ip, path, method, user_email, user_name, user_agent, event_type, details) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (ts, event.ip, event.path, event.method, event.user_email, event.user_name, event.user_agent, event.event_type, json.dumps(event.details or {})),
         )
         conn.commit()
