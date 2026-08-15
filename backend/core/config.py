@@ -2,8 +2,6 @@
 
 import os
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 class Settings:
     JWT_SECRET: str = os.environ.get("JWT_SECRET", "dev-jwt-secret-change-in-production")
@@ -18,7 +16,7 @@ class Settings:
         if origin.strip()
     ]
 
-    ANALYTICS_DB: str = os.environ.get("ANALYTICS_DB", os.path.join(BASE_DIR, "data", "analytics.db"))
+    DATABASE_URL: str = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/pixanzo")
 
     SMTP_HOST: str = os.environ.get("SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT: int = int(os.environ.get("SMTP_PORT", 587))
