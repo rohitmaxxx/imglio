@@ -161,17 +161,10 @@
 
 .footer-logo {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
     margin-bottom: 14px;
-}
-
-/* Local, uniquely-named equivalents of Logo.module.css's .logo-title/.logo-tagline —
-   CSS Modules scope class names per file, so the original ".footer-logo .logo-title"
-   cross-module override can't work; these bake the footer-specific values in directly. */
-.footer-logo-title {
-    color: #059669;
-    font-size: 16px;
 }
 
 .footer-logo-tagline {

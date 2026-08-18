@@ -7,20 +7,16 @@
     flex-shrink: 0;
 }
 
-.logo-icon {
-    display: flex;
-    align-items: center;
+.logo-img {
+    height: 32px;
+    width: auto;
+    display: block;
 }
 
-.logo-text {
-    display: flex;
-    flex-direction: column;
-}
-
-.logo-title {
-    font-weight: 700;
-    font-size: 15px;
-    color: #1e293b;
+@media (max-width: 480px) {
+    .logo-img {
+        height: 26px;
+    }
 }
 
 .logo-tagline {

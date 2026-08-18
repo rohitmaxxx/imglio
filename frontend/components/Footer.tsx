@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import NewsletterForm from "@/components/NewsletterForm";
 import logoStyles from "@/components/Logo.module.css";
@@ -67,19 +68,10 @@ export default function Footer() {
         <div className={styles["footer-inner"]}>
           <div className="footer-brand">
             <div className={styles["footer-logo"]}>
-              <div className={logoStyles["logo-icon"]}>
-                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <rect x="6" y="8" width="16" height="16" rx="3" fill="#10B981" />
-                  <rect x="10" y="4" width="16" height="16" rx="3" stroke="#059669" strokeWidth="2" fill="white" />
-                  <circle cx="14" cy="10" r="2" fill="#10B981" />
-                  <path d="M10 18l4-3 3 2 5-6" stroke="#10B981" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M22 22h4v4M26 22l-4 4" stroke="#059669" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </div>
-              <div className={logoStyles["logo-text"]}>
-                <span className={styles["footer-logo-title"]}>pixanzo</span>
-                <span className={styles["footer-logo-tagline"]}>FAST · FREE · SECURE</span>
-              </div>
+              <Link href="/">
+                <Image src="/logo.png" alt="Pixanzo logo" width={1663} height={383} className={logoStyles["logo-img"]} />
+              </Link>
+              <span className={styles["footer-logo-tagline"]}>FAST · FREE · SECURE</span>
             </div>
             <p className={styles["footer-desc"]}>Fast, free, and secure online tools to convert, edit, optimize, and generate files directly in your browser.</p>
             <div className={styles["footer-social"]}>
